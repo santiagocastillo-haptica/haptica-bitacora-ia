@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bitácora IA · Háptica</title>
+  <style>
+    /* ─────────────────────────────────────────
+       VARIABLES  –  Háptica Brand + Glass
+    ───────────────────────────────────────── */
+    :root {
+      --orange:       #FF6633;
+      --orange-glow:  rgba(255,102,51,.55);
+      --orange-soft:  rgba(255,102,51,.18);
+      --orange-deep:  #cc3d10;
+      --teal:         #1A8A8A;
+      --teal-soft:    rgba(26,138,138,.25);
+      --sky:          #5BA4CF;
+      --gold:         #E8B84B;
+
+      /* Glass */
+      --glass-bg:     rgba(255,255,255,.08);
+      --glass-bg2:    rgba(255,255,255,.13);
+      --glass-border: rgba(255,255,255,.18);
+      --glass-shadow: 0 8px 32px rgba(0,0,0,.35);
+      --blur:         blur(22px) saturate(180%);
+
+      /* Text */
+      --text:         #ffffff;
+      --text-soft:    rgba(255,255,255,.65);
+      --text-dim:     rgba(255,255,255,.38);
+
+      /* Urgency */
+      --alta:         #f87171;
+      --alta-bg:      rgba(248,113,113,.18);
+      --media:        #fbbf24;
+      --media-bg:     rgba(251,191,36,.18);
+      --baja:         #34d399;
+      --baja-bg:      rgba(52,211,153,.18);
+
+      --radius:    16px;
+      --radius-sm: 10px;
+    }
+
+    /* ─── RESET ─── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    /* ─── BACKGROUND  ─── */
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      color: var(--text);
+      overflow-x: hidden;
+      background: #0a0d14;
+    }
+
+    /* Animated gradient backdrop */
+    .bg-scene {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 70% 55% at 80% 15%, rgba(255,102,51,.32) 0%, transparent 70%),
+        radial-gradient(ellipse 55% 50% at 10% 80%, rgba(26,138,138,.28) 0%, transparent 65%),
+        radial-gradient(ellipse 40% 40% at 50% 50%, rgba(91,164,207,.12) 0%, transparent 70%),
+        linear-gradient(135deg, #07090f 0%, #0d1420 50%, #080e18 100%);
+      animation: bg-drift 18s ease-in-out infinite alternate;
+    }
+    @keyframes bg-drift {
+      0%   { filter: hue-rotate(0deg) brightness(1); }
+      100% { filter: hue-rotate(8deg) brightness(1.05); }
+    }
+
+    /* Noise texture layer */
+    .bg-scene::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      background-size: 200px 200px;
+      pointer-events: none;
+    }
+
+    /* ─── GLASS MIXIN ─── */
+    .glass {
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255,255,255,.12);
+    }
+
+    /* ─── LAYOUT ─── */
+    #app {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ─── NAV ─── */
+    nav {
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      background: rgba(10,13,20,.55);
+      border-bottom: 1px solid var(--glass-border);
+      position: sticky; top: 0; z-index: 200;
+      padding: 14px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .logo {
+      display: flex; align-items: center; gap: 12px;
+      font-size: 1rem; font-weight: 700; letter-spacing: -.2px;
+    }
+    .logo-mark {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--orange), #ff9a6c);
+      border-radius: 10px;
+      display: grid; place-items: center;
+      font-size: 18px;
+      box-shadow: 0 0 16px var(--orange-glow);
+    }
+    .logo-sub {
+      color: var(--text-soft);
+      font-weight: 400;
+      font-size: .8rem;
+      margin-top: 1px;
+    }
+
+    /* Tab pills */
+    .tab-pills {
+      display: flex;
+      background: rgba(255,255,255,.06);
+      border: 1px solid var(--glass-border);
+      border-radius: 40px;
+      padding: 4px;
+      gap: 2px;
+    }
+    .tab-btn {
+      padding: 8px 22px;
+      border: none; border-radius: 36px;
+      background: transparent;
+      color: var(--text-soft);
+      font-size: .85rem; font-weight: 600;
+      cursor: pointer;
+      transition: all .25s cubic-bezier(.34,1.2,.64,1);
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--orange), #ff8555);
+      color: #fff;
+      box-shadow: 0 0 18px rgba(255,102,51,.45);
+    }
+    .tab-btn:hover:not(.active) { color: var(--text); background: rgba(255,255,255,.08); }
+
+    .nav-badge {
+      font-size: .8rem; color: var(--text-soft);
+      background: var(--glass-bg); border: 1px solid var(--glass-border);
+      padding: 5px 14px; border-radius: 20px;
+    }
+    .nav-badge strong { color: var(--orange); }
+
+    /* ─── MAIN ─── */
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 36px 24px;
+    }
+
+    /* ── VIEW TOGGLE ── */
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* ══════════════════════════════════════
+       FORM VIEW
+    ══════════════════════════════════════ */
+    .form-header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+    .form-header h2 {
+      font-size: 2rem; font-weight: 800;
+      background: linear-gradient(135deg, #fff 40%, rgba(255,150,100,.9));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 8px;
+    }
+    .form-header p { color: var(--text-soft); font-size: .95rem; }
+    .timer-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      margin-top: 14px;
+      padding: 7px 18px;
+      border-radius: 40px;
+      background: rgba(255,102,51,.12);
+      border: 1px solid rgba(255,102,51,.35);
+      color: #ff9a6c;
+      font-size: .8rem; font-weight: 700;
+      letter-spacing: .3px;
+    }
+
+    /* Glass card */
+    .form-glass {
+      max-width: 700px;
+      margin: 0 auto;
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      background: rgba(255,255,255,.07);
+      border: 1px solid var(--glass-border);
+      border-radius: 24px;
+      padding: 40px;
+      box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255,255,255,.14);
+    }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .field { display: flex; flex-direction: column; gap: 7px; }
+    .field.full { grid-column: 1 / -1; }
+
+    label {
+      font-size: .72rem; font-weight: 700;
+      color: var(--text-soft);
+      text-transform: uppercase; letter-spacing: .7px;
+    }
+    label .req { color: var(--orange); margin-left: 3px; }
+    label .opt {
+      color: var(--text-dim);
+      font-weight: 400; font-size: .7rem;
+      text-transform: none; letter-spacing: 0; margin-left: 4px;
+    }
+
+    input[type="text"], textarea, select {
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-size: .9rem; font-family: inherit;
+      padding: 11px 15px;
+      transition: border-color .2s, box-shadow .2s, background .2s;
+      width: 100%;
+    }
+    input[type="text"]::placeholder,
+    textarea::placeholder { color: var(--text-dim); }
+    input[type="text"]:focus,
+    textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--orange);
+      background: rgba(255,102,51,.07);
+      box-shadow: 0 0 0 3px rgba(255,102,51,.18);
+    }
+    textarea { resize: vertical; min-height: 82px; }
+
+    /* Urgency radio */
+    .urgency-group { display: flex; gap: 10px; }
+    .urgency-opt { flex: 1; }
+    .urgency-opt input[type="radio"] { display: none; }
+    .urgency-opt label {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 11px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.05);
+      cursor: pointer;
+      font-size: .85rem; font-weight: 700;
+      text-transform: none; letter-spacing: 0;
+      color: var(--text-soft);
+      transition: all .2s;
+    }
+    .urgency-opt label:hover { border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.09); }
+    .urgency-opt input[type="radio"]:checked + label.l-alta  { background: var(--alta-bg);  border-color: var(--alta);  color: var(--alta); }
+    .urgency-opt input[type="radio"]:checked + label.l-media { background: var(--media-bg); border-color: var(--media); color: var(--media); }
+    .urgency-opt input[type="radio"]:checked + label.l-baja  { background: var(--baja-bg);  border-color: var(--baja);  color: var(--baja); }
+
+    /* Impact chips */
+    .impact-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .impact-opt input[type="checkbox"] { display: none; }
+    .impact-opt label {
+      display: flex; align-items: center; gap: 5px;
+      padding: 7px 14px;
+      border-radius: 30px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.05);
+      cursor: pointer;
+      font-size: .8rem; font-weight: 600;
+      text-transform: none; letter-spacing: 0;
+      color: var(--text-soft);
+      transition: all .2s;
+    }
+    .impact-opt label:hover { border-color: var(--orange); }
+    .impact-opt input[type="checkbox"]:checked + label {
+      background: var(--orange-soft);
+      border-color: var(--orange);
+      color: #ffb399;
+    }
+
+    .divider {
+      border: none; border-top: 1px solid rgba(255,255,255,.1); margin: 24px 0;
+      grid-column: 1 / -1;
+    }
+
+    /* Submit */
+    .submit-btn {
+      width: 100%; padding: 15px;
+      background: linear-gradient(135deg, var(--orange) 0%, #ff8555 60%, #ff5e1a 100%);
+      border: none; border-radius: var(--radius-sm);
+      color: #fff; font-size: 1rem; font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(255,102,51,.4), inset 0 1px 0 rgba(255,255,255,.25);
+      transition: opacity .2s, transform .15s, box-shadow .2s;
+      letter-spacing: .3px;
+    }
+    .submit-btn:hover { opacity: .92; box-shadow: 0 0 36px rgba(255,102,51,.6); }
+    .submit-btn:active { transform: scale(.99); }
+
+    /* ══════════════════════════════════════
+       DASHBOARD VIEW
+    ══════════════════════════════════════ */
+
+    /* Top bar */
+    .dash-top {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+    .dash-top h2 {
+      font-size: 1.6rem; font-weight: 800;
+      background: linear-gradient(135deg, #fff 40%, rgba(255,150,100,.9));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .dash-top p { color: var(--text-soft); font-size: .875rem; margin-top: 4px; }
+
+    .filters {
+      display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    }
+    .filter-btn {
+      padding: 7px 16px; border-radius: 30px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: var(--text-soft); font-size: .78rem; font-weight: 700;
+      cursor: pointer; transition: all .2s;
+    }
+    .filter-btn.active, .filter-btn:hover {
+      background: rgba(255,255,255,.12); color: var(--text);
+      border-color: rgba(255,255,255,.28);
+    }
+    .filter-btn.f-alta.active  { background: var(--alta-bg);  border-color: var(--alta);  color: var(--alta); }
+    .filter-btn.f-media.active { background: var(--media-bg); border-color: var(--media); color: var(--media); }
+    .filter-btn.f-baja.active  { background: var(--baja-bg);  border-color: var(--baja);  color: var(--baja); }
+
+    .search-box {
+      padding: 7px 16px; border-radius: 30px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.07);
+      color: var(--text); font-size: .83rem; width: 190px;
+    }
+    .search-box::placeholder { color: var(--text-dim); }
+    .search-box:focus {
+      outline: none; border-color: var(--orange);
+      box-shadow: 0 0 0 3px rgba(255,102,51,.18);
+    }
+
+    .export-btn {
+      padding: 7px 16px; border-radius: var(--radius-sm);
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: var(--text-soft); font-size: .78rem; font-weight: 700;
+      cursor: pointer; transition: all .2s;
+    }
+    .export-btn:hover { border-color: var(--orange); color: #ff9a6c; }
+
+    /* Stats row */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      background: rgba(255,255,255,.07);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      box-shadow: var(--glass-shadow);
+      position: relative; overflow: hidden;
+      transition: transform .2s;
+    }
+    .stat-card:hover { transform: translateY(-2px); }
+    .stat-card::before {
+      content: ''; position: absolute;
+      top: -30px; right: -30px;
+      width: 90px; height: 90px;
+      border-radius: 50%;
+      filter: blur(22px);
+      opacity: .55;
+    }
+    .stat-card.s-total::before { background: var(--orange); }
+    .stat-card.s-alta::before  { background: var(--alta); }
+    .stat-card.s-media::before { background: var(--media); }
+    .stat-card.s-baja::before  { background: var(--baja); }
+
+    .stat-val {
+      font-size: 2.4rem; font-weight: 800; line-height: 1;
+      margin-bottom: 4px;
+    }
+    .stat-card.s-total .stat-val { color: #ff9a6c; }
+    .stat-card.s-alta  .stat-val { color: var(--alta); }
+    .stat-card.s-media .stat-val { color: var(--media); }
+    .stat-card.s-baja  .stat-val { color: var(--baja); }
+    .stat-lbl {
+      font-size: .7rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .5px;
+      color: var(--text-soft);
+    }
+
+    /* ─── DASHBOARD GRID ─── */
+    .dash-grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* ─── CARDS ─── */
+    .cards-col {}
+    .cards-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .entry-card {
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      background: rgba(255,255,255,.07);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      display: flex; flex-direction: column; gap: 14px;
+      box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255,255,255,.1);
+      position: relative; overflow: hidden;
+      transition: transform .2s, border-color .2s;
+    }
+    .entry-card:hover { transform: translateY(-2px); }
+
+    /* Side accent glow */
+    .entry-card::before {
+      content: ''; position: absolute;
+      top: 0; left: 0;
+      width: 3px; height: 100%;
+      border-radius: 2px 0 0 2px;
+    }
+    .entry-card::after {
+      content: ''; position: absolute;
+      top: -40px; left: -20px;
+      width: 120px; height: 120px;
+      border-radius: 50%;
+      filter: blur(40px);
+      opacity: .12;
+      pointer-events: none;
+    }
+    .entry-card.u-alta  { border-color: rgba(248,113,113,.28); }
+    .entry-card.u-alta::before  { background: var(--alta); }
+    .entry-card.u-alta::after   { background: var(--alta); }
+    .entry-card.u-media { border-color: rgba(251,191,36,.28); }
+    .entry-card.u-media::before { background: var(--media); }
+    .entry-card.u-media::after  { background: var(--media); }
+    .entry-card.u-baja  { border-color: rgba(52,211,153,.28); }
+    .entry-card.u-baja::before  { background: var(--baja); }
+    .entry-card.u-baja::after   { background: var(--baja); }
+
+    .card-top {
+      display: flex; align-items: flex-start;
+      justify-content: space-between; gap: 12px;
+    }
+    .card-name  { font-weight: 700; font-size: .95rem; }
+    .card-proj  { font-size: .78rem; color: var(--text-soft); margin-top: 2px; }
+    .u-tag {
+      padding: 4px 12px; border-radius: 20px;
+      font-size: .68rem; font-weight: 800;
+      text-transform: uppercase; letter-spacing: .5px;
+      flex-shrink: 0;
+    }
+    .u-alta  .u-tag { background: var(--alta-bg);  color: var(--alta); }
+    .u-media .u-tag { background: var(--media-bg); color: var(--media); }
+    .u-baja  .u-tag { background: var(--baja-bg);  color: var(--baja); }
+
+    .csec { display: flex; flex-direction: column; gap: 3px; }
+    .clbl {
+      font-size: .67rem; font-weight: 800;
+      text-transform: uppercase; letter-spacing: .6px;
+      color: var(--text-dim);
+    }
+    .ctxt { font-size: .875rem; color: var(--text); line-height: 1.55; }
+
+    .impact-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .ichip {
+      padding: 3px 11px; border-radius: 20px;
+      font-size: .72rem; font-weight: 700;
+      background: var(--orange-soft);
+      border: 1px solid rgba(255,102,51,.35);
+      color: #ffb399;
+    }
+
+    .card-foot {
+      display: flex; align-items: center;
+      justify-content: space-between;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,.08);
+    }
+    .card-date { font-size: .72rem; color: var(--text-dim); }
+    .card-del {
+      background: none; border: none;
+      color: var(--text-dim); cursor: pointer;
+      font-size: .72rem; padding: 4px 8px; border-radius: 6px;
+      transition: all .2s;
+    }
+    .card-del:hover { color: var(--alta); background: var(--alta-bg); }
+
+    /* ─── RANKING PANEL ─── */
+    .ranking-panel {
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      background: rgba(255,255,255,.07);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255,255,255,.1);
+      position: sticky;
+      top: 80px;
+    }
+    .ranking-title {
+      font-size: .9rem; font-weight: 800;
+      margin-bottom: 4px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .ranking-title .trophy { font-size: 1.1rem; }
+    .ranking-sub {
+      font-size: .72rem; color: var(--text-soft);
+      margin-bottom: 20px;
+    }
+
+    .rank-list { display: flex; flex-direction: column; gap: 12px; }
+
+    .rank-item {
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .rank-meta {
+      display: flex; align-items: center;
+      justify-content: space-between; gap: 8px;
+    }
+    .rank-pos-name {
+      display: flex; align-items: center; gap: 8px;
+      flex: 1; min-width: 0;
+    }
+    .rank-pos {
+      font-size: .72rem; font-weight: 800;
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      display: grid; place-items: center;
+      flex-shrink: 0;
+    }
+    .rank-pos.gold   { background: rgba(232,184,75,.2); color: var(--gold); border: 1px solid rgba(232,184,75,.4); }
+    .rank-pos.silver { background: rgba(200,200,220,.15); color: #c8c8dc; border: 1px solid rgba(200,200,220,.3); }
+    .rank-pos.bronze { background: rgba(180,120,80,.2); color: #d4946a; border: 1px solid rgba(180,120,80,.35); }
+    .rank-pos.normal { background: rgba(255,255,255,.06); color: var(--text-dim); border: 1px solid rgba(255,255,255,.1); }
+
+    .rank-name {
+      font-size: .82rem; font-weight: 700;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .rank-count {
+      font-size: .72rem; font-weight: 800;
+      color: var(--orange);
+      flex-shrink: 0;
+    }
+
+    /* Bar track */
+    .rank-bar-track {
+      height: 5px; border-radius: 4px;
+      background: rgba(255,255,255,.08);
+      overflow: hidden;
+    }
+    .rank-bar-fill {
+      height: 100%; border-radius: 4px;
+      background: linear-gradient(90deg, var(--orange), #ff9a6c);
+      transition: width .6s cubic-bezier(.34,1.2,.64,1);
+    }
+    .rank-item:nth-child(2) .rank-bar-fill { background: linear-gradient(90deg, #c8c8dc, #e8e8f0); }
+    .rank-item:nth-child(3) .rank-bar-fill { background: linear-gradient(90deg, #d4946a, #f0b888); }
+
+    /* Empty ranking */
+    .rank-empty {
+      text-align: center; padding: 30px 0;
+      color: var(--text-dim); font-size: .82rem;
+    }
+
+    /* ─── EMPTY STATE ─── */
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center; padding: 80px 24px;
+      color: var(--text-soft);
+    }
+    .empty-state .eicon { font-size: 3.5rem; margin-bottom: 16px; }
+    .empty-state h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
+    .empty-state p { font-size: .875rem; color: var(--text-dim); }
+
+    /* ─── TOAST ─── */
+    .toast {
+      position: fixed; bottom: 30px; right: 30px; z-index: 999;
+      padding: 13px 22px; border-radius: var(--radius-sm);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      background: rgba(52,211,153,.18);
+      border: 1px solid rgba(52,211,153,.45);
+      color: var(--baja);
+      font-size: .88rem; font-weight: 700;
+      display: flex; align-items: center; gap: 8px;
+      box-shadow: 0 8px 32px rgba(52,211,153,.25);
+      transform: translateY(80px); opacity: 0;
+      transition: all .35s cubic-bezier(.34,1.4,.64,1);
+      pointer-events: none;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    /* ─── RESPONSIVE ─── */
+    @media (max-width: 860px) {
+      .dash-grid { grid-template-columns: 1fr; }
+      .ranking-panel { position: static; }
+    }
+    @media (max-width: 640px) {
+      nav { padding: 12px 16px; }
+      main { padding: 20px 14px; }
+      .form-glass { padding: 24px 18px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: 1; }
+      .stats-row { grid-template-columns: repeat(2, 1fr); }
+      .logo-sub { display: none; }
+      .search-box { width: 140px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="bg-scene"></div>
+
+<div id="app">
+
+  <!-- ── NAV ── -->
+  <nav>
+    <div class="logo">
+      <div class="logo-mark">⚡</div>
+      <div>
+        <div>Bitácora IA</div>
+        <div class="logo-sub">Háptica · Experimentos</div>
+      </div>
+    </div>
+
+    <div class="tab-pills">
+      <button class="tab-btn active" onclick="switchView('form')">+ Registrar idea</button>
+      <button class="tab-btn"        onclick="switchView('dashboard')">Dashboard</button>
+    </div>
+
+    <div class="nav-badge"><strong id="nav-count">0</strong> ideas</div>
+  </nav>
+
+  <!-- ── MAIN ── -->
+  <main>
+
+    <!-- ══ FORM VIEW ══ -->
+    <section class="view active" id="view-form">
+
+      <div class="form-header">
+        <h2>¿Dónde puede ayudarnos la IA?</h2>
+        <p>Captura la fricción antes de que se pierda. Sin filtros, sin formalidades.</p>
+        <div class="timer-pill">⏱ Regla de oro: 3 minutos máximo</div>
+      </div>
+
+      <div class="form-glass">
+        <form id="idea-form">
+          <div class="form-grid">
+
+            <div class="field">
+              <label>Nombre <span class="req">*</span></label>
+              <input type="text" name="nombre" placeholder="Tu nombre" required />
+            </div>
+
+            <div class="field">
+              <label>Proyecto / contexto <span class="req">*</span></label>
+              <input type="text" name="proyecto" placeholder="ej. Onboarding, Finanzas…" required />
+            </div>
+
+            <div class="field full">
+              <label>Problema / fricción <span class="req">*</span></label>
+              <textarea name="problema" rows="3"
+                placeholder="¿Qué duele? ¿Qué es lento, tedioso o propenso a errores? Sé concreto." required></textarea>
+            </div>
+
+            <div class="field full">
+              <label>¿Qué han intentado? <span class="opt">(opcional)</span></label>
+              <textarea name="intentado" rows="2"
+                placeholder="Soluciones actuales, workarounds, procesos manuales…"></textarea>
+            </div>
+
+            <div class="field full">
+              <label>Idea de uso de IA <span class="req">*</span></label>
+              <textarea name="idea" rows="2"
+                placeholder="Puede ser vaga. ej. '¿Y si la IA redacta el borrador?', 'Que clasifique automáticamente…'" required></textarea>
+            </div>
+
+            <hr class="divider" />
+
+            <div class="field full">
+              <label>Impacto esperado</label>
+              <div class="impact-row">
+                <div class="impact-opt"><input type="checkbox" id="i1" name="impacto" value="⏱ Tiempo" /><label for="i1">⏱ Tiempo</label></div>
+                <div class="impact-opt"><input type="checkbox" id="i2" name="impacto" value="✨ Calidad" /><label for="i2">✨ Calidad</label></div>
+                <div class="impact-opt"><input type="checkbox" id="i3" name="impacto" value="💰 Ahorro $$$" /><label for="i3">💰 Ahorro $$$</label></div>
+                <div class="impact-opt"><input type="checkbox" id="i4" name="impacto" value="📈 Escala" /><label for="i4">📈 Escala</label></div>
+                <div class="impact-opt"><input type="checkbox" id="i5" name="impacto" value="🛡 Riesgo" /><label for="i5">🛡 Riesgo</label></div>
+              </div>
+            </div>
+
+            <div class="field full">
+              <label>Urgencia <span class="req">*</span></label>
+              <div class="urgency-group">
+                <div class="urgency-opt">
+                  <input type="radio" id="ua" name="urgencia" value="Alta" required />
+                  <label for="ua" class="l-alta">🔴 Alta</label>
+                </div>
+                <div class="urgency-opt">
+                  <input type="radio" id="um" name="urgencia" value="Media" />
+                  <label for="um" class="l-media">🟡 Media</label>
+                </div>
+                <div class="urgency-opt">
+                  <input type="radio" id="ub" name="urgencia" value="Baja" />
+                  <label for="ub" class="l-baja">🟢 Baja</label>
+                </div>
+              </div>
+            </div>
+
+          </div><!-- /grid -->
+
+          <button type="submit" class="submit-btn" style="margin-top:28px">
+            Registrar experimento →
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ══ DASHBOARD VIEW ══ -->
+    <section class="view" id="view-dashboard">
+
+      <div class="dash-top">
+        <div>
+          <h2>Experimentos de IA</h2>
+          <p>Ideas capturadas por el equipo de Háptica</p>
+        </div>
+        <div class="filters">
+          <input class="search-box" type="text" id="search-input"
+            placeholder="🔍 Buscar…" oninput="renderCards()" />
+          <button class="filter-btn active" onclick="setFilter('all',this)">Todos</button>
+          <button class="filter-btn f-alta"  onclick="setFilter('Alta',this)">🔴 Alta</button>
+          <button class="filter-btn f-media" onclick="setFilter('Media',this)">🟡 Media</button>
+          <button class="filter-btn f-baja"  onclick="setFilter('Baja',this)">🟢 Baja</button>
+          <button class="export-btn" onclick="exportCSV()">⬇ CSV</button>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-card s-total">
+          <div class="stat-val" id="st-total">0</div>
+          <div class="stat-lbl">Total ideas</div>
+        </div>
+        <div class="stat-card s-alta">
+          <div class="stat-val" id="st-alta">0</div>
+          <div class="stat-lbl">Urgencia alta</div>
+        </div>
+        <div class="stat-card s-media">
+          <div class="stat-val" id="st-media">0</div>
+          <div class="stat-lbl">Urgencia media</div>
+        </div>
+        <div class="stat-card s-baja">
+          <div class="stat-val" id="st-baja">0</div>
+          <div class="stat-lbl">Urgencia baja</div>
+        </div>
+      </div>
+
+      <!-- Main content: cards + ranking -->
+      <div class="dash-grid">
+
+        <!-- Cards column -->
+        <div class="cards-col">
+          <div class="cards-grid" id="cards-container"></div>
+          <div class="empty-state" id="empty-state" style="display:none">
+            <div class="eicon">🧪</div>
+            <h3>Sin experimentos aún</h3>
+            <p>Registra la primera idea desde el formulario y aparecerá aquí.</p>
+          </div>
+        </div>
+
+        <!-- Ranking panel -->
+        <div class="ranking-panel">
+          <div class="ranking-title">
+            <span class="trophy">🏆</span> Ranking de colaboradores
+          </div>
+          <div class="ranking-sub">Ideas registradas por persona</div>
+          <div class="rank-list" id="rank-list">
+            <div class="rank-empty">Aún no hay datos</div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+</div><!-- /#app -->
+
+<!-- Toast -->
+<div class="toast" id="toast">✅ ¡Idea registrada!</div>
+
+<!-- ════════════════════ JAVASCRIPT ════════════════════ -->
+<script>
+  const STORE = 'haptica_bitacora_v1';
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(STORE)) || []; }
+    catch { return []; }
+  }
+  function save(d) { localStorage.setItem(STORE, JSON.stringify(d)); }
+
+  /* ── VIEW SWITCH ── */
+  function switchView(v) {
+    document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('view-' + v).classList.add('active');
+    document.querySelectorAll('.tab-btn')[v === 'form' ? 0 : 1].classList.add('active');
+    if (v === 'dashboard') renderAll();
+  }
+
+  /* ── FORM ── */
+  document.getElementById('idea-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const f = e.target;
+    const impacto = [...document.querySelectorAll('input[name="impacto"]:checked')].map(c => c.value);
+    const entry = {
+      id:        Date.now(),
+      fecha:     new Date().toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' }),
+      nombre:    f.nombre.value.trim(),
+      proyecto:  f.proyecto.value.trim(),
+      problema:  f.problema.value.trim(),
+      intentado: f.intentado.value.trim(),
+      idea:      f.idea.value.trim(),
+      impacto,
+      urgencia:  f.urgencia.value,
+    };
+    const data = load();
+    data.unshift(entry);
+    save(data);
+    f.reset();
+    updateNavCount();
+    showToast();
+  });
+
+  /* ── TOAST ── */
+  function showToast() {
+    const t = document.getElementById('toast');
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  /* ── FILTER STATE ── */
+  let activeFilter = 'all';
+  function setFilter(val, btn) {
+    activeFilter = val;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderCards();
+  }
+
+  /* ── RENDER ALL ── */
+  function renderAll() {
+    updateStats();
+    renderCards();
+    renderRanking();
+    updateNavCount();
+  }
+
+  function updateNavCount() {
+    document.getElementById('nav-count').textContent = load().length;
+  }
+
+  function updateStats() {
+    const d = load();
+    document.getElementById('st-total').textContent = d.length;
+    document.getElementById('st-alta').textContent  = d.filter(e => e.urgencia === 'Alta').length;
+    document.getElementById('st-media').textContent = d.filter(e => e.urgencia === 'Media').length;
+    document.getElementById('st-baja').textContent  = d.filter(e => e.urgencia === 'Baja').length;
+  }
+
+  /* ── RANKING ── */
+  function renderRanking() {
+    const data = load();
+    const list = document.getElementById('rank-list');
+    if (!data.length) {
+      list.innerHTML = '<div class="rank-empty">Aún no hay datos</div>';
+      return;
+    }
+
+    // Count per person
+    const counts = {};
+    data.forEach(e => { counts[e.nombre] = (counts[e.nombre] || 0) + 1; });
+    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    const max = sorted[0][1];
+    const medals = ['gold','silver','bronze'];
+
+    list.innerHTML = sorted.map(([nombre, count], i) => {
+      const pct = Math.round((count / max) * 100);
+      const cls = medals[i] || 'normal';
+      const pos = i < 3 ? ['🥇','🥈','🥉'][i] : i + 1;
+      return `
+      <div class="rank-item">
+        <div class="rank-meta">
+          <div class="rank-pos-name">
+            <div class="rank-pos ${cls}">${pos}</div>
+            <div class="rank-name" title="${esc(nombre)}">${esc(nombre)}</div>
+          </div>
+          <div class="rank-count">${count} idea${count !== 1 ? 's' : ''}</div>
+        </div>
+        <div class="rank-bar-track">
+          <div class="rank-bar-fill" style="width:${pct}%"></div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  /* ── CARDS ── */
+  function renderCards() {
+    const data  = load();
+    const query = (document.getElementById('search-input')?.value || '').toLowerCase();
+    const container = document.getElementById('cards-container');
+    const empty     = document.getElementById('empty-state');
+
+    let filtered = data.filter(e => {
+      const mf = activeFilter === 'all' || e.urgencia === activeFilter;
+      const ms = !query || [e.nombre, e.proyecto, e.problema, e.idea]
+        .some(f => f.toLowerCase().includes(query));
+      return mf && ms;
+    });
+
+    updateStats();
+    renderRanking();
+
+    if (!filtered.length) {
+      container.innerHTML = '';
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+    container.innerHTML = filtered.map(cardHTML).join('');
+  }
+
+  function cardHTML(e) {
+    const urg = e.urgencia.toLowerCase();
+    const chips = e.impacto?.length
+      ? e.impacto.map(i => `<span class="ichip">${i}</span>`).join('')
+      : '<span style="color:var(--text-dim);font-size:.78rem">—</span>';
+    const intentadoSec = e.intentado
+      ? `<div class="csec">
+           <div class="clbl">Han intentado</div>
+           <div class="ctxt">${esc(e.intentado)}</div>
+         </div>` : '';
+    return `
+    <div class="entry-card u-${urg}">
+      <div class="card-top">
+        <div>
+          <div class="card-name">${esc(e.nombre)}</div>
+          <div class="card-proj">${esc(e.proyecto)}</div>
+        </div>
+        <span class="u-tag">${e.urgencia}</span>
+      </div>
+      <div class="csec">
+        <div class="clbl">Problema / fricción</div>
+        <div class="ctxt">${esc(e.problema)}</div>
+      </div>
+      ${intentadoSec}
+      <div class="csec">
+        <div class="clbl">Idea de IA</div>
+        <div class="ctxt">${esc(e.idea)}</div>
+      </div>
+      <div class="csec">
+        <div class="clbl">Impacto esperado</div>
+        <div class="impact-chips">${chips}</div>
+      </div>
+      <div class="card-foot">
+        <span class="card-date">${e.fecha}</span>
+        <button class="card-del" onclick="delEntry(${e.id})">✕ Borrar</button>
+      </div>
+    </div>`;
+  }
+
+  function esc(s) {
+    return String(s||'')
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;').replace(/\n/g,'<br>');
+  }
+
+  function delEntry(id) {
+    if (!confirm('¿Borrar este experimento?')) return;
+    save(load().filter(e => e.id !== id));
+    renderAll();
+  }
+
+  /* ── EXPORT CSV ── */
+  function exportCSV() {
+    const data = load();
+    if (!data.length) { alert('No hay datos para exportar.'); return; }
+    const hdr = ['Fecha','Nombre','Proyecto','Problema','Han intentado','Idea IA','Impacto','Urgencia'];
+    const rows = data.map(e => [
+      e.fecha, e.nombre, e.proyecto, e.problema,
+      e.intentado || '', e.idea, (e.impacto||[]).join(' | '), e.urgencia
+    ].map(v => `"${String(v).replace(/"/g,'""')}"`));
+    const csv = [hdr, ...rows].map(r => r.join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'}));
+    a.download = `bitacora-ia-haptica-${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+  }
+
+  /* ── INIT ── */
+  updateNavCount();
+</script>
+</body>
+</html>
