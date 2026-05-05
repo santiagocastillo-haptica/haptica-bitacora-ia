@@ -825,32 +825,60 @@
 <!-- Toast -->
 <div class="toast" id="toast">✅ ¡Idea registrada!</div>
 
-<!-- ════════════════════ JAVASCRIPT ════════════════════ -->
-<script>
-  const STORE = 'haptica_bitacora_v1';
+<!-- ════════════════════ FIREBASE + JAVASCRIPT ════════════════════ -->
+<script type="module">
+  import { initializeApp }
+    from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+  import {
+    getFirestore, collection, addDoc, deleteDoc,
+    doc, onSnapshot, query, orderBy, serverTimestamp
+  } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
-  function load() {
-    try { return JSON.parse(localStorage.getItem(STORE)) || []; }
-    catch { return []; }
-  }
-  function save(d) { localStorage.setItem(STORE, JSON.stringify(d)); }
+  /* ── FIREBASE CONFIG ── */
+  const firebaseConfig = {
+    apiKey:            "AIzaSyDWV-VhE9MtC0ev9yPcksrI8l8UPXDhPTg",
+    authDomain:        "haptica-bitacora-ia.firebaseapp.com",
+    projectId:         "haptica-bitacora-ia",
+    storageBucket:     "haptica-bitacora-ia.firebasestorage.app",
+    messagingSenderId: "870805994575",
+    appId:             "1:870805994575:web:7d851b5c619e1eb7d57e3a"
+  };
+
+  const app      = initializeApp(firebaseConfig);
+  const db       = getFirestore(app);
+  const ideasCol = collection(db, 'ideas');
+
+  /* ── STATE ── */
+  let allData      = [];
+  let activeFilter = 'all';
+
+  /* ── REAL-TIME LISTENER ── */
+  const q = query(ideasCol, orderBy('timestamp', 'desc'));
+  onSnapshot(q, snapshot => {
+    allData = snapshot.docs.map(d => ({ _id: d.id, ...d.data() }));
+    updateNavCount();
+    if (document.getElementById('view-dashboard').classList.contains('active')) renderAll();
+  });
 
   /* ── VIEW SWITCH ── */
-  function switchView(v) {
+  window.switchView = function(v) {
     document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b  => b.classList.remove('active'));
     document.getElementById('view-' + v).classList.add('active');
     document.querySelectorAll('.tab-btn')[v === 'form' ? 0 : 1].classList.add('active');
     if (v === 'dashboard') renderAll();
-  }
+  };
 
-  /* ── FORM ── */
-  document.getElementById('idea-form').addEventListener('submit', e => {
+  /* ── FORM SUBMIT ── */
+  document.getElementById('idea-form').addEventListener('submit', async e => {
     e.preventDefault();
-    const f = e.target;
+    const f   = e.target;
+    const btn = f.querySelector('.submit-btn');
     const impacto = [...document.querySelectorAll('input[name="impacto"]:checked')].map(c => c.value);
-    const entry = {
-      id:        Date.now(),
+    btn.textContent = 'Guardando...';
+    btn.disabled    = true;
+    await addDoc(ideasCol, {
+      timestamp: serverTimestamp(),
       fecha:     new Date().toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' }),
       nombre:    f.nombre.value.trim(),
       proyecto:  f.proyecto.value.trim(),
@@ -859,12 +887,10 @@
       idea:      f.idea.value.trim(),
       impacto,
       urgencia:  f.urgencia.value,
-    };
-    const data = load();
-    data.unshift(entry);
-    save(data);
+    });
     f.reset();
-    updateNavCount();
+    btn.textContent = 'Registrar experimento ->>';
+    btn.disabled    = false;
     showToast();
   });
 
@@ -875,14 +901,13 @@
     setTimeout(() => t.classList.remove('show'), 3000);
   }
 
-  /* ── FILTER STATE ── */
-  let activeFilter = 'all';
-  function setFilter(val, btn) {
+  /* ── FILTERS ── */
+  window.setFilter = function(val, btn) {
     activeFilter = val;
     document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     renderCards();
-  }
+  };
 
   /* ── RENDER ALL ── */
   function renderAll() {
@@ -893,70 +918,59 @@
   }
 
   function updateNavCount() {
-    document.getElementById('nav-count').textContent = load().length;
+    document.getElementById('nav-count').textContent = allData.length;
   }
 
   function updateStats() {
-    const d = load();
-    document.getElementById('st-total').textContent = d.length;
-    document.getElementById('st-alta').textContent  = d.filter(e => e.urgencia === 'Alta').length;
-    document.getElementById('st-media').textContent = d.filter(e => e.urgencia === 'Media').length;
-    document.getElementById('st-baja').textContent  = d.filter(e => e.urgencia === 'Baja').length;
+    document.getElementById('st-total').textContent = allData.length;
+    document.getElementById('st-alta').textContent  = allData.filter(e => e.urgencia === 'Alta').length;
+    document.getElementById('st-media').textContent = allData.filter(e => e.urgencia === 'Media').length;
+    document.getElementById('st-baja').textContent  = allData.filter(e => e.urgencia === 'Baja').length;
   }
 
   /* ── RANKING ── */
   function renderRanking() {
-    const data = load();
     const list = document.getElementById('rank-list');
-    if (!data.length) {
-      list.innerHTML = '<div class="rank-empty">Aún no hay datos</div>';
+    if (!allData.length) {
+      list.innerHTML = '<div class="rank-empty">Aun no hay datos</div>';
       return;
     }
-
-    // Count per person
     const counts = {};
-    data.forEach(e => { counts[e.nombre] = (counts[e.nombre] || 0) + 1; });
+    allData.forEach(e => { counts[e.nombre] = (counts[e.nombre] || 0) + 1; });
     const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-    const max = sorted[0][1];
+    const max    = sorted[0][1];
     const medals = ['gold','silver','bronze'];
-
     list.innerHTML = sorted.map(([nombre, count], i) => {
       const pct = Math.round((count / max) * 100);
       const cls = medals[i] || 'normal';
       const pos = i < 3 ? ['🥇','🥈','🥉'][i] : i + 1;
-      return `
-      <div class="rank-item">
-        <div class="rank-meta">
-          <div class="rank-pos-name">
-            <div class="rank-pos ${cls}">${pos}</div>
-            <div class="rank-name" title="${esc(nombre)}">${esc(nombre)}</div>
-          </div>
-          <div class="rank-count">${count} idea${count !== 1 ? 's' : ''}</div>
-        </div>
-        <div class="rank-bar-track">
-          <div class="rank-bar-fill" style="width:${pct}%"></div>
-        </div>
-      </div>`;
+      return '<div class="rank-item">' +
+        '<div class="rank-meta">' +
+          '<div class="rank-pos-name">' +
+            '<div class="rank-pos ' + cls + '">' + pos + '</div>' +
+            '<div class="rank-name" title="' + esc(nombre) + '">' + esc(nombre) + '</div>' +
+          '</div>' +
+          '<div class="rank-count">' + count + ' idea' + (count !== 1 ? 's' : '') + '</div>' +
+        '</div>' +
+        '<div class="rank-bar-track"><div class="rank-bar-fill" style="width:' + pct + '%"></div></div>' +
+      '</div>';
     }).join('');
   }
 
   /* ── CARDS ── */
+  window.renderCards = renderCards;
   function renderCards() {
-    const data  = load();
-    const query = (document.getElementById('search-input')?.value || '').toLowerCase();
+    const searchQ   = (document.getElementById('search-input') ? document.getElementById('search-input').value : '').toLowerCase();
     const container = document.getElementById('cards-container');
     const empty     = document.getElementById('empty-state');
-
-    let filtered = data.filter(e => {
+    const filtered  = allData.filter(e => {
       const mf = activeFilter === 'all' || e.urgencia === activeFilter;
-      const ms = !query || [e.nombre, e.proyecto, e.problema, e.idea]
-        .some(f => f.toLowerCase().includes(query));
+      const ms = !searchQ || [e.nombre, e.proyecto, e.problema, e.idea]
+                   .some(f => (f||'').toLowerCase().includes(searchQ));
       return mf && ms;
     });
-
     updateStats();
     renderRanking();
-
     if (!filtered.length) {
       container.innerHTML = '';
       empty.style.display = 'block';
@@ -967,74 +981,56 @@
   }
 
   function cardHTML(e) {
-    const urg = e.urgencia.toLowerCase();
-    const chips = e.impacto?.length
-      ? e.impacto.map(i => `<span class="ichip">${i}</span>`).join('')
-      : '<span style="color:var(--text-dim);font-size:.78rem">—</span>';
+    const urg  = (e.urgencia || '').toLowerCase();
+    const chips = e.impacto && e.impacto.length
+      ? e.impacto.map(function(i){ return '<span class="ichip">' + i + '</span>'; }).join('')
+      : '<span style="color:var(--text-dim);font-size:.78rem">-</span>';
     const intentadoSec = e.intentado
-      ? `<div class="csec">
-           <div class="clbl">Han intentado</div>
-           <div class="ctxt">${esc(e.intentado)}</div>
-         </div>` : '';
-    return `
-    <div class="entry-card u-${urg}">
-      <div class="card-top">
-        <div>
-          <div class="card-name">${esc(e.nombre)}</div>
-          <div class="card-proj">${esc(e.proyecto)}</div>
-        </div>
-        <span class="u-tag">${e.urgencia}</span>
-      </div>
-      <div class="csec">
-        <div class="clbl">Problema / fricción</div>
-        <div class="ctxt">${esc(e.problema)}</div>
-      </div>
-      ${intentadoSec}
-      <div class="csec">
-        <div class="clbl">Idea de IA</div>
-        <div class="ctxt">${esc(e.idea)}</div>
-      </div>
-      <div class="csec">
-        <div class="clbl">Impacto esperado</div>
-        <div class="impact-chips">${chips}</div>
-      </div>
-      <div class="card-foot">
-        <span class="card-date">${e.fecha}</span>
-        <button class="card-del" onclick="delEntry(${e.id})">✕ Borrar</button>
-      </div>
-    </div>`;
+      ? '<div class="csec"><div class="clbl">Han intentado</div><div class="ctxt">' + esc(e.intentado) + '</div></div>'
+      : '';
+    return '<div class="entry-card u-' + urg + '">' +
+      '<div class="card-top"><div>' +
+        '<div class="card-name">' + esc(e.nombre) + '</div>' +
+        '<div class="card-proj">' + esc(e.proyecto) + '</div>' +
+      '</div><span class="u-tag">' + e.urgencia + '</span></div>' +
+      '<div class="csec"><div class="clbl">Problema / friccion</div><div class="ctxt">' + esc(e.problema) + '</div></div>' +
+      intentadoSec +
+      '<div class="csec"><div class="clbl">Idea de IA</div><div class="ctxt">' + esc(e.idea) + '</div></div>' +
+      '<div class="csec"><div class="clbl">Impacto esperado</div><div class="impact-chips">' + chips + '</div></div>' +
+      '<div class="card-foot">' +
+        '<span class="card-date">' + (e.fecha || '') + '</span>' +
+        '<button class="card-del" onclick="delEntry(\'' + e._id + '\')">x Borrar</button>' +
+      '</div></div>';
   }
 
+  /* ── DELETE ── */
+  window.delEntry = async function(id) {
+    if (!confirm('Borrar este experimento?')) return;
+    await deleteDoc(doc(db, 'ideas', id));
+  };
+
+  /* ── EXPORT CSV ── */
+  window.exportCSV = function() {
+    if (!allData.length) { alert('No hay datos para exportar.'); return; }
+    const hdr  = ['Fecha','Nombre','Proyecto','Problema','Han intentado','Idea IA','Impacto','Urgencia'];
+    const rows = allData.map(function(e) {
+      return [e.fecha, e.nombre, e.proyecto, e.problema,
+              e.intentado || '', e.idea, (e.impacto||[]).join(' | '), e.urgencia]
+             .map(function(v){ return '"' + String(v||'').replace(/"/g,'""') + '"'; });
+    });
+    const csv = [hdr].concat(rows).map(function(r){ return r.join(','); }).join('\n');
+    const a   = document.createElement('a');
+    a.href    = URL.createObjectURL(new Blob(['﻿' + csv], {type:'text/csv;charset=utf-8'}));
+    a.download = 'bitacora-ia-haptica-' + new Date().toISOString().slice(0,10) + '.csv';
+    a.click();
+  };
+
+  /* ── ESCAPE ── */
   function esc(s) {
     return String(s||'')
       .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
       .replace(/"/g,'&quot;').replace(/\n/g,'<br>');
   }
-
-  function delEntry(id) {
-    if (!confirm('¿Borrar este experimento?')) return;
-    save(load().filter(e => e.id !== id));
-    renderAll();
-  }
-
-  /* ── EXPORT CSV ── */
-  function exportCSV() {
-    const data = load();
-    if (!data.length) { alert('No hay datos para exportar.'); return; }
-    const hdr = ['Fecha','Nombre','Proyecto','Problema','Han intentado','Idea IA','Impacto','Urgencia'];
-    const rows = data.map(e => [
-      e.fecha, e.nombre, e.proyecto, e.problema,
-      e.intentado || '', e.idea, (e.impacto||[]).join(' | '), e.urgencia
-    ].map(v => `"${String(v).replace(/"/g,'""')}"`));
-    const csv = [hdr, ...rows].map(r => r.join(',')).join('\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'}));
-    a.download = `bitacora-ia-haptica-${new Date().toISOString().slice(0,10)}.csv`;
-    a.click();
-  }
-
-  /* ── INIT ── */
-  updateNavCount();
 </script>
 </body>
 </html>
